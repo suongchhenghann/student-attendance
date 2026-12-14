@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>ប្រព័ន្ធគ្រប់គ្រងវត្តមានគរុនិស្សិត</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: "Kantumruy Pro", sans-serif; }
+    select, input, textarea, button { font: inherit; }
+    .status-choice:has(input:checked) { border-color: currentColor; box-shadow: 0 0 0 2px currentColor inset; }
+    .table-scroll { scrollbar-color: #cbd5e1 transparent; scrollbar-width: thin; }
+    @media print {
+      .no-print, #attendance-form, .filters { display: none !important; }
+      body { background: white; }
+      main { max-width: none; padding: 0; }
+      .table-scroll { overflow: visible; }
+      table { min-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200" aria-hidden="true">
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight text-slate-900 sm:text-xl">ប្រព័ន្ធគ្រប់គ្រងវត្តមាន</h1>
+          <p class="mt-1 text-xs text-slate-500 sm:text-sm">គរុនិស្សិត · កត់ត្រា និងតាមដានវត្តមាន</p>
+        </div>
+      </div>
+      <div class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 sm:flex">
+        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+        រក្សាទុកក្នុងឧបករណ៍នេះ
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div>
+        <p class="text-sm font-semibold text-indigo-600">ផ្ទាំងគ្រប់គ្រង</p>
+        <h2 class="mt-1 text-2xl font-bold text-slate-900">វត្តមានគរុនិស្សិត</h2>
+        <p class="mt-1 text-sm text-slate-500">បញ្ចូលវត្តមានថ្មី និងគ្រប់គ្រងបញ្ជីកត់ត្រារបស់អ្នក។</p>
+      </div>
+      <p id="today-label" class="text-sm text-slate-500"></p>
+    </div>
+
+    <div class="grid items-start gap-6 xl:grid-cols-[minmax(320px,0.82fr)_minmax(0,2fr)]">
+      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-5 flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">ទម្រង់ចុះវត្តមាន</h3>
+            <p class="mt-1 text-sm text-slate-500">សូមបំពេញព័ត៌មានខាងក្រោមឱ្យបានត្រឹមត្រូវ</p>
+          </div>
+          <span class="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">បញ្ចូលថ្មី</span>
+        </div>
+
+        <button id="show-excel-settings" type="button" class="mb-5 inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+          បង្ហាញការកំណត់ Excel
+        </button>
+
+        <div id="excel-settings" class="mb-5 hidden rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold text-slate-800">ផ្ទៀងផ្ទាត់តាមបញ្ជី Excel</p>
+              <p id="roster-status" class="mt-1 text-xs text-slate-600" role="status" aria-live="polite">សូមជ្រើសរើសឯកសារបញ្ជីឈ្មោះគរុនិស្សិត</p>
+            </div>
+            <label for="roster-file" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+              ផ្លាស់ប្ដូរឯកសារ Excel
+            </label>
+            <input id="roster-file" type="file" accept=".xlsx,.xls" class="sr-only">
+          </div>
+          <p class="mt-2 text-xs leading-relaxed text-slate-500">ប្រព័ន្ធភ្ជាប់ឯកសារ Excel ដោយស្វ័យប្រវត្តិ។ មុនបញ្ជូននឹងពិនិត្យអត្តលេខ ឈ្មោះ និងថ្នាក់ជាមួយបញ្ជីនេះ។</p>
+        </div>
+
+        <form id="attendance-form" class="space-y-4">
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">ថ្នាក់ <span class="text-rose-500">*</span></span>
+            <select name="className" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+              <option value="" selected disabled>ជ្រើសរើសថ្នាក់</option>
+              <option>ក</option><option>ខ</option><option>គ</option><option>ឃ</option><option>ង</option><option>ច</option><option>ឆ</option><option>ជ</option>
+            </select>
+          </label>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block">
+              <span class="mb-1.5 block text-sm font-medium text-slate-700">អត្តលេខ <span class="text-rose-500">*</span></span>
+              <select name="studentId" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+                <option value="" selected disabled>ជ្រើសរើសថ្នាក់ជាមុនសិន</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1.5 block text-sm font-medium text-slate-700">ឈ្មោះគរុនិស្សិត <span class="text-rose-500">*</span></span>
+              <select name="studentName" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+                <option value="" selected disabled>ជ្រើសរើសថ្នាក់ជាមុនសិន</option>
+              </select>
+            </label>
+          </div>
+          <p id="roster-feedback" class="hidden text-sm" role="status" aria-live="polite"></p>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block">
+              <span class="mb-1.5 block text-sm font-medium text-slate-700">ភេទ <span class="text-rose-500">*</span></span>
+              <select name="gender" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+                <option value="" selected disabled>ជ្រើសរើសភេទ</option><option>ប្រុស</option><option>ស្រី</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1.5 block text-sm font-medium text-slate-700">ម៉ោងសិក្សា <span class="text-rose-500">*</span></span>
+              <select name="studyHour" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+                <option value="" selected disabled>ជ្រើសរើសម៉ោង</option><option>១ ដល់ ២</option><option>២ ដល់ ៣</option><option>៣ ដល់ ៤</option><option>៤ ដល់ ៥</option>
+              </select>
+            </label>
+          </div>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">មុខវិជ្ជា <span class="text-rose-500">*</span></span>
+            <select name="subject" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+              <option value="" selected disabled>ជ្រើសរើសមុខវិជ្ជា</option><option>ចិត្តវិទ្យា</option><option>គរុកោសល្យ</option><option>ស្រាវជ្រាវអប់រំ</option><option>ចំណេះដឹង (គ ខ វិ ស)</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend class="mb-2 text-sm font-medium text-slate-700">ស្ថានភាព <span class="text-rose-500">*</span></legend>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="status-choice cursor-pointer rounded-xl border border-slate-200 px-2 py-2.5 text-center text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 sm:text-sm">
+                <input type="radio" name="status" value="វត្តមាន" required class="sr-only"><span>● វត្តមាន</span>
+              </label>
+              <label class="status-choice cursor-pointer rounded-xl border border-slate-200 px-2 py-2.5 text-center text-xs font-semibold text-amber-700 transition hover:bg-amber-50 sm:text-sm">
+                <input type="radio" name="status" value="ច្បាប់" class="sr-only"><span>● ច្បាប់</span>
+              </label>
+              <label class="status-choice cursor-not-allowed rounded-xl border border-slate-200 px-2 py-2.5 text-center text-xs font-semibold text-rose-300 opacity-60 sm:text-sm" title="បិទមិនអាចជ្រើសរើសបាន">
+                <input type="radio" name="status" value="ឥតច្បាប់" disabled class="sr-only"><span>● ឥតច្បាប់</span>
+              </label>
+            </div>
+          </fieldset>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">ផ្សេងៗ <span class="font-normal text-slate-400">(មិនបង្ខំ)</span></span>
+            <textarea name="notes" rows="2" maxlength="300" placeholder="បញ្ចូលកំណត់សម្គាល់ ឬមូលហេតុ..." class="w-full resize-y rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></textarea>
+          </label>
+          <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+            បញ្ជូនវត្តមាន
+          </button>
+        </form>
+      </section>
+
+      <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">បញ្ជីវត្តមាន</h3>
+            <p class="mt-1 text-sm text-slate-500">ទិន្នន័យកត់ត្រានៅលើឧបករណ៍នេះ</p>
+          </div>
+          <button id="export-button" type="button" class="no-print inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+            ទាញយកជា Excel (CSV)
+          </button>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5"><p class="text-xs text-slate-500">សរុប</p><p id="count-total" class="mt-1 text-2xl font-bold text-slate-900">០</p></div>
+          <div class="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3.5"><p class="text-xs text-emerald-700">វត្តមាន</p><p id="count-present" class="mt-1 text-2xl font-bold text-emerald-700">០</p></div>
+          <div class="rounded-xl border border-amber-100 bg-amber-50/70 p-3.5"><p class="text-xs text-amber-700">ច្បាប់</p><p id="count-excused" class="mt-1 text-2xl font-bold text-amber-700">០</p></div>
+          <div class="rounded-xl border border-rose-100 bg-rose-50/70 p-3.5"><p class="text-xs text-rose-700">ឥតច្បាប់</p><p id="count-absent" class="mt-1 text-2xl font-bold text-rose-700">០</p></div>
+        </div>
+
+        <div class="filters mt-5 grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">
+          <label class="relative sm:col-span-2 2xl:col-span-1">
+            <span class="sr-only">ស្វែងរកឈ្មោះ ឬអត្តលេខ</span>
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+            <input id="search-input" type="search" placeholder="ស្វែងរកឈ្មោះ ឬអត្តលេខ..." class="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+          </label>
+          <label>
+            <span class="sr-only">ច្រោះតាមថ្នាក់</span>
+            <select id="filter-class" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+              <option value="">គ្រប់ថ្នាក់</option><option>ក</option><option>ខ</option><option>គ</option><option>ឃ</option><option>ង</option><option>ច</option><option>ឆ</option><option>ជ</option>
+            </select>
+          </label>
+          <label>
+            <span class="sr-only">ច្រោះតាមម៉ោង</span>
+            <select id="filter-hour" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+              <option value="">គ្រប់ម៉ោង</option><option>១ ដល់ ២</option><option>២ ដល់ ៣</option><option>៣ ដល់ ៤</option><option>៤ ដល់ ៥</option>
+            </select>
+          </label>
+          <label class="sm:col-span-2 2xl:col-span-1">
+            <span class="sr-only">ច្រោះតាមមុខវិជ្ជា</span>
+            <select id="filter-subject" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+              <option value="">គ្រប់មុខវិជ្ជា</option><option>ចិត្តវិទ្យា</option><option>គរុកោសល្យ</option><option>ស្រាវជ្រាវអប់រំ</option><option>ចំណេះដឹង (គ ខ វិ ស)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="table-scroll mt-4 max-h-[620px] overflow-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[1150px] border-collapse text-left text-sm">
+            <thead class="sticky top-0 z-10 bg-slate-100 text-xs font-semibold text-slate-600">
+              <tr>
+                <th class="whitespace-nowrap px-3 py-3">កាលបរិច្ឆេទ/ម៉ោង</th><th class="px-3 py-3">អត្តលេខ</th><th class="px-3 py-3">ថ្នាក់</th><th class="px-3 py-3">ឈ្មោះគរុនិស្សិត</th><th class="px-3 py-3">ភេទ</th><th class="px-3 py-3">ម៉ោង</th><th class="px-3 py-3">មុខវិជ្ជា</th><th class="px-3 py-3">ស្ថានភាព</th><th class="px-3 py-3">ផ្សេងៗ</th><th class="px-3 py-3 text-center">សកម្មភាព</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-rows" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+        <p id="result-count" class="mt-3 text-xs text-slate-500" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"></div>
+
+  <script>
+    (function () {
+      "use strict";
+      const STORAGE_KEY = "studentTeacherAttendance.v1";
+      const ROSTER_STORAGE_KEY = "studentTeacherAttendance.roster.v1";
+      const CLASS_NAMES = ["ក", "ខ", "គ", "ឃ", "ង", "ច", "ឆ", "ជ"];
+      const form = document.getElementById("attendance-form");
+      const rows = document.getElementById("attendance-rows");
+      const searchInput = document.getElementById("search-input");
+      const classFilter = document.getElementById("filter-class");
+      const hourFilter = document.getElementById("filter-hour");
+      const subjectFilter = document.getElementById("filter-subject");
+      const toast = document.getElementById("toast");
+      const rosterInput = document.getElementById("roster-file");
+      const rosterStatus = document.getElementById("roster-status");
+      const rosterFeedback = document.getElementById("roster-feedback");
+      const excelSettings = document.getElementById("excel-settings");
+      const showExcelSettings = document.getElementById("show-excel-settings");
+      const studentIdSelect = form.elements.namedItem("studentId");
+      const studentNameSelect = form.elements.namedItem("studentName");
+      const classNameSelect = form.elements.namedItem("className");
+      let toastTimer;
+      let records = loadRecords();
+      const savedRoster = loadRoster();
+      let roster = savedRoster.students;
+      let rosterFileName = savedRoster.fileName;
+
+      function loadRoster() {
+        try {
+          const value = localStorage.getItem(ROSTER_STORAGE_KEY);
+          if (value === null) return { students: [], fileName: "" };
+          const parsed = JSON.parse(value);
+          if (!parsed || !Array.isArray(parsed.students)) throw new Error("ទម្រង់បញ្ជីឈ្មោះមិនត្រឹមត្រូវ");
+          const students = parsed.students.filter(function (student) {
+            return student && typeof student.studentId === "string" &&
+              typeof student.studentName === "string" && CLASS_NAMES.includes(student.className);
+          });
+          return { students: students, fileName: typeof parsed.fileName === "string" ? parsed.fileName : "" };
+        } catch (error) {
+          window.alert("មិនអាចអានបញ្ជីឈ្មោះដែលបានរក្សាទុកបានទេ។ " + error.message);
+          return { students: [], fileName: "" };
+        }
+      }
+
+      function normalizeText(value) {
+        return String(value == null ? "" : value).normalize("NFKC")
+          .replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+      }
+
+      function normalizeStudentId(value) {
+        const khmerDigits = "០១២៣៤៥៦៧៨៩";
+        const compact = normalizeText(value).replace(/\s/g, "").replace(/^\$/, "").replace(/[០-៩]/g, function (digit) {
+          return String(khmerDigits.indexOf(digit));
+        });
+        return /^\d+$/.test(compact) ? compact.replace(/^0+(?=\d)/, "") : compact;
+      }
+
+      function parseRosterWorkbook(data) {
+        if (!window.XLSX) throw new Error("មិនអាចផ្ទុកកម្មវិធីអាន Excel បានទេ។ សូមភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងម្ដងទៀត។");
+        const workbook = window.XLSX.read(data, { type: "array" });
+        const foundClasses = new Set();
+        const students = [];
+
+        workbook.SheetNames.forEach(function (sheetName) {
+          if (!CLASS_NAMES.includes(sheetName)) return;
+          const sheet = workbook.Sheets[sheetName];
+          const values = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: true });
+          if (values.length === 0) throw new Error("សន្លឹកថ្នាក់ " + sheetName + " គ្មានបន្ទាត់ចំណងជើងទេ។");
+          const headers = values[0].map(normalizeText);
+          const idColumn = headers.indexOf(normalizeText("អត្តលេខ"));
+          const nameColumn = headers.indexOf(normalizeText("នាមត្រកូល-នាមខ្លួន"));
+          if (idColumn < 0 || nameColumn < 0) {
+            throw new Error("មិនអាចរកជួរឈរ អត្តលេខ និង នាមត្រកូល-នាមខ្លួន ក្នុងសន្លឹកថ្នាក់ " + sheetName + " បានទេ។");
+          }
+
+          foundClasses.add(sheetName);
+          values.slice(1).forEach(function (row, index) {
+            const studentId = String(row[idColumn] == null ? "" : row[idColumn]).trim();
+            const studentName = String(row[nameColumn] == null ? "" : row[nameColumn]).trim();
+            if (!studentId && !studentName) return;
+            if (!studentId || !studentName) {
+              throw new Error("មានជួរទិន្នន័យខ្វះអត្តលេខ ឬឈ្មោះ នៅសន្លឹកថ្នាក់ " + sheetName + " ជួរទី " + (index + 2) + "។");
+            }
+            students.push({ studentId: studentId, studentName: studentName, className: sheetName });
+          });
+        });
+
+        const missingClasses = CLASS_NAMES.filter(function (className) { return !foundClasses.has(className); });
+        if (missingClasses.length) throw new Error("ឯកសារខ្វះសន្លឹកថ្នាក់៖ " + missingClasses.join("、"));
+        if (students.length === 0) throw new Error("មិនមានឈ្មោះគរុនិស្សិតនៅក្នុងឯកសារនេះទេ។");
+        return students;
+      }
+
+      function updateRosterStatus() {
+        if (roster.length === 0) {
+          rosterStatus.textContent = "សូមជ្រើសរើសឯកសារបញ្ជីឈ្មោះគរុនិស្សិត";
+          return;
+        }
+        rosterStatus.textContent = "បានភ្ជាប់ " + rosterFileName + " · មានឈ្មោះ " +
+          khmerNumber(roster.length) + " នាក់";
+      }
+
+      function setRosterFeedback(message, isError) {
+        rosterFeedback.textContent = message;
+        rosterFeedback.className = "mt-2 text-sm " + (isError ? "font-medium text-rose-700" : "font-medium text-emerald-700");
+        rosterFeedback.classList.remove("hidden");
+      }
+
+      function clearRosterFeedback() {
+        rosterFeedback.textContent = "";
+        rosterFeedback.classList.add("hidden");
+      }
+
+      function populateRosterChoices() {
+        const className = classNameSelect.value;
+        const students = roster.filter(function (student) {
+          return student.className === className;
+        });
+
+        studentIdSelect.innerHTML =
+          '<option value="" selected disabled>' +
+          (className ? (roster.length ? "ជ្រើសរើសអត្តលេខ" : "សូមផ្ទុកបញ្ជី Excel") : "ជ្រើសរើសថ្នាក់ជាមុនសិន") +
+          "</option>" +
+          students.map(function (student) {
+            return '<option value="' + escapeHtml(student.studentId) + '">' + escapeHtml(student.studentId) + "</option>";
+          }).join("");
+
+        studentNameSelect.innerHTML =
+          '<option value="" selected disabled>' +
+          (className ? (roster.length ? "ជ្រើសរើសឈ្មោះគរុនិស្សិត" : "សូមផ្ទុកបញ្ជី Excel") : "ជ្រើសរើសថ្នាក់ជាមុនសិន") +
+          "</option>" +
+          students.map(function (student) {
+            return '<option value="' + escapeHtml(student.studentName) + '">' + escapeHtml(student.studentName) + "</option>";
+          }).join("");
+        clearRosterFeedback();
+      }
+
+      function checkRosterIdentity(studentId, studentName, className) {
+        if (roster.length === 0) {
+          return { valid: false, message: "សូមជ្រើសរើសឯកសារ Excel បញ្ជីឈ្មោះជាមុនសិន។" };
+        }
+        const normalizedId = normalizeStudentId(studentId);
+        const normalizedName = normalizeText(studentName);
+        const nameMatches = roster.filter(function (student) {
+          return normalizeText(student.studentName) === normalizedName;
+        });
+        if (nameMatches.length === 0) {
+          return { valid: false, message: "មិនមានឈ្មោះ «" + studentName + "» ក្នុងឯកសារបញ្ជីឈ្មោះគរុនិស្សិតទេ។" };
+        }
+        const exactMatch = nameMatches.some(function (student) {
+          return normalizeStudentId(student.studentId) === normalizedId && student.className === className;
+        });
+        if (exactMatch) return { valid: true, message: "មានឈ្មោះក្នុងបញ្ជីគរុនិស្សិត។" };
+
+        const idMatch = roster.find(function (student) {
+          return normalizeStudentId(student.studentId) === normalizedId;
+        });
+        if (idMatch && normalizeText(idMatch.studentName) === normalizedName) {
+          return { valid: false, message: "ឈ្មោះ និងអត្តលេខមានក្នុងបញ្ជី ប៉ុន្តែថ្នាក់មិនត្រូវគ្នា។" };
+        }
+        if (idMatch) {
+          return { valid: false, message: "អត្តលេខនេះមានឈ្មោះផ្សេងពីឈ្មោះដែលបានបញ្ចូលក្នុងបញ្ជី។" };
+        }
+        return { valid: false, message: "មានឈ្មោះក្នុងបញ្ជី ប៉ុន្តែអត្តលេខមិនត្រូវគ្នា។" };
+      }
+
+      rosterInput.addEventListener("change", function () {
+        const file = rosterInput.files && rosterInput.files[0];
+        if (!file) return;
+        rosterStatus.textContent = "កំពុងអានឯកសារ Excel...";
+        const reader = new FileReader();
+        reader.onerror = function () {
+          updateRosterStatus();
+          showToast("មិនអាចអានឯកសារ Excel បានទេ។", true);
+        };
+        reader.onload = function () {
+          try {
+            const students = parseRosterWorkbook(reader.result);
+            const nextRoster = { fileName: file.name, students: students };
+            localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(nextRoster));
+            roster = students;
+            rosterFileName = file.name;
+            updateRosterStatus();
+            populateRosterChoices();
+            clearRosterFeedback();
+            showToast("បានផ្ទុកបញ្ជីឈ្មោះ " + khmerNumber(students.length) + " នាក់ដោយជោគជ័យ");
+          } catch (error) {
+            updateRosterStatus();
+            showToast("មិនអាចប្រើឯកសារនេះបានទេ៖ " + error.message, true);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      async function loadDefaultRoster() {
+        const defaultFileName = "បញ្ជីឈ្មោះគរុនិស្សិត.xlsx";
+        rosterStatus.textContent = "កំពុងភ្ជាប់បញ្ជី Excel ដោយស្វ័យប្រវត្តិ...";
+        try {
+          const response = await fetch("./" + encodeURIComponent(defaultFileName), { cache: "no-store" });
+          if (!response.ok) throw new Error("រកឯកសារ " + defaultFileName + " មិនឃើញ");
+          const data = await response.arrayBuffer();
+          const students = parseRosterWorkbook(data);
+          const nextRoster = { fileName: defaultFileName, students: students };
+          localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(nextRoster));
+          roster = students;
+          rosterFileName = defaultFileName;
+          updateRosterStatus();
+          populateRosterChoices();
+        } catch (error) {
+          if (roster.length === 0) {
+            rosterStatus.textContent = "មិនអាចភ្ជាប់ឯកសារ " + defaultFileName + " ដោយស្វ័យប្រវត្តិទេ";
+          }
+        }
+      }
+
+      function loadRecords() {
+        try {
+          const value = localStorage.getItem(STORAGE_KEY);
+          if (value === null) return [];
+          const parsed = JSON.parse(value);
+          if (!Array.isArray(parsed)) throw new Error("ទម្រង់ទិន្នន័យមិនត្រឹមត្រូវ");
+          return parsed.filter(function (record) {
+            return record && typeof record === "object" &&
+              typeof record.id === "string" && typeof record.studentId === "string" &&
+              typeof record.className === "string" && typeof record.studentName === "string" &&
+              typeof record.gender === "string" && typeof record.studyHour === "string" &&
+              typeof record.subject === "string" && typeof record.status === "string" &&
+              typeof record.createdAt === "string";
+          });
+        } catch (error) {
+          window.alert("មិនអាចអានទិន្នន័យវត្តមានដែលបានរក្សាទុកបានទេ។ " + error.message);
+          return [];
+        }
+      }
+
+      function saveRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+          return true;
+        } catch (error) {
+          showToast("មិនអាចរក្សាទុកទិន្នន័យបានទេ៖ " + error.message, true);
+          return false;
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+
+      function khmerNumber(number) {
+        return String(number).replace(/\d/g, function (digit) {
+          return "០១២៣៤៥៦៧៨៩"[Number(digit)];
+        });
+      }
+
+      function showToast(message, isError) {
+        window.clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.className = "fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl " + (isError ? "bg-rose-700" : "bg-slate-900");
+        toastTimer = window.setTimeout(function () { toast.classList.add("hidden"); }, 3500);
+      }
+
+      function statusClass(status) {
+        if (status === "វត្តមាន") return "bg-emerald-50 text-emerald-700";
+        if (status === "ច្បាប់") return "bg-amber-50 text-amber-700";
+        return "bg-rose-50 text-rose-700";
+      }
+
+      function formatDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "—";
+        const months = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
+        const time = String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+        return khmerNumber(date.getDate()) + " " + months[date.getMonth()] + " " +
+          khmerNumber(date.getFullYear()) + ", " + khmerNumber(time);
+      }
+
+      function getFilteredRecords() {
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        return records.filter(function (record) {
+          const matchesQuery = !query ||
+            record.studentName.toLocaleLowerCase().includes(query) ||
+            record.studentId.toLocaleLowerCase().includes(query);
+          return matchesQuery &&
+            (!classFilter.value || record.className === classFilter.value) &&
+            (!hourFilter.value || record.studyHour === hourFilter.value) &&
+            (!subjectFilter.value || record.subject === subjectFilter.value);
+        }).sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });
+      }
+
+      function render() {
+        document.getElementById("count-total").textContent = khmerNumber(records.length);
+        document.getElementById("count-present").textContent = khmerNumber(records.filter(function (r) { return r.status === "វត្តមាន"; }).length);
+        document.getElementById("count-excused").textContent = khmerNumber(records.filter(function (r) { return r.status === "ច្បាប់"; }).length);
+        document.getElementById("count-absent").textContent = khmerNumber(records.filter(function (r) { return r.status === "ឥតច្បាប់"; }).length);
+
+        const filtered = getFilteredRecords();
+        if (filtered.length === 0) {
+          const message = records.length ? "មិនមានទិន្នន័យត្រូវនឹងការស្វែងរកទេ" : "មិនទាន់មានទិន្នន័យវត្តមាន";
+          rows.innerHTML = '<tr><td colspan="10" class="px-4 py-12 text-center text-sm text-slate-400">' + message + "</td></tr>";
+        } else {
+          rows.innerHTML = filtered.map(function (record) {
+            return "<tr class=\"hover:bg-slate-50\">" +
+              '<td class="whitespace-nowrap px-3 py-3 text-xs text-slate-500">' + escapeHtml(formatDate(record.createdAt)) + "</td>" +
+              '<td class="px-3 py-3 font-medium text-slate-700">' + escapeHtml(record.studentId) + "</td>" +
+              '<td class="px-3 py-3">' + escapeHtml(record.className) + "</td>" +
+              '<td class="whitespace-nowrap px-3 py-3 font-medium text-slate-900">' + escapeHtml(record.studentName) + "</td>" +
+              '<td class="px-3 py-3">' + escapeHtml(record.gender) + "</td>" +
+              '<td class="whitespace-nowrap px-3 py-3">' + escapeHtml(record.studyHour) + "</td>" +
+              '<td class="px-3 py-3">' + escapeHtml(record.subject) + "</td>" +
+              '<td class="px-3 py-3"><span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + statusClass(record.status) + '">' + escapeHtml(record.status) + "</span></td>" +
+              '<td class="max-w-[180px] truncate px-3 py-3 text-slate-500" title="' + escapeHtml(record.notes || "") + '">' + escapeHtml(record.notes || "—") + "</td>" +
+              '<td class="px-3 py-3 text-center"><button type="button" data-delete-id="' + escapeHtml(record.id) + '" aria-label="លុបវត្តមានរបស់ ' + escapeHtml(record.studentName) + '" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">លុប</button></td>' +
+              "</tr>";
+          }).join("");
+        }
+        document.getElementById("result-count").textContent =
+          "បង្ហាញ " + khmerNumber(filtered.length) + " ក្នុងចំណោម " + khmerNumber(records.length) + " កំណត់ត្រា";
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const identity = checkRosterIdentity(
+          String(data.get("studentId")).trim(),
+          String(data.get("studentName")).trim(),
+          String(data.get("className"))
+        );
+        setRosterFeedback(identity.message, !identity.valid);
+        if (!identity.valid) {
+          showToast(identity.message, true);
+          return;
+        }
+        const record = {
+          id: window.crypto && typeof window.crypto.randomUUID === "function" ? window.crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2),
+          studentId: String(data.get("studentId")).trim(),
+          className: String(data.get("className")),
+          studentName: String(data.get("studentName")).trim(),
+          gender: String(data.get("gender")),
+          studyHour: String(data.get("studyHour")),
+          subject: String(data.get("subject")),
+          status: String(data.get("status")),
+          notes: String(data.get("notes") || "").trim(),
+          createdAt: new Date().toISOString()
+        };
+        records.unshift(record);
+        if (!saveRecords()) {
+          records.shift();
+          return;
+        }
+        form.reset();
+        populateRosterChoices();
+        clearRosterFeedback();
+        render();
+        showToast("បានបញ្ជូនវត្តមានដោយជោគជ័យ");
+      });
+
+      ["studentId", "studentName", "className"].forEach(function (name) {
+        form.elements.namedItem(name).addEventListener("input", clearRosterFeedback);
+        form.elements.namedItem(name).addEventListener("change", clearRosterFeedback);
+      });
+
+      classNameSelect.addEventListener("change", populateRosterChoices);
+
+      studentIdSelect.addEventListener("change", function () {
+        const className = classNameSelect.value;
+        const student = roster.find(function (item) {
+          return item.className === className && item.studentId === studentIdSelect.value;
+        });
+        if (student) studentNameSelect.value = student.studentName;
+        clearRosterFeedback();
+      });
+
+      studentNameSelect.addEventListener("change", function () {
+        const className = classNameSelect.value;
+        const student = roster.find(function (item) {
+          return item.className === className && item.studentName === studentNameSelect.value;
+        });
+        if (student) studentIdSelect.value = student.studentId;
+        clearRosterFeedback();
+      });
+
+      rows.addEventListener("click", function (event) {
+        const button = event.target.closest("[data-delete-id]");
+        if (!button) return;
+        const record = records.find(function (item) { return item.id === button.dataset.deleteId; });
+        if (!record || !window.confirm("តើអ្នកប្រាកដថាចង់លុបវត្តមានរបស់ " + record.studentName + " មែនទេ?")) return;
+        const previousRecords = records;
+        records = records.filter(function (item) { return item.id !== record.id; });
+        if (!saveRecords()) {
+          records = previousRecords;
+          return;
+        }
+        render();
+        showToast("បានលុបកំណត់ត្រាវត្តមាន");
+      });
+
+      [searchInput, classFilter, hourFilter, subjectFilter].forEach(function (control) {
+        control.addEventListener("input", render);
+        control.addEventListener("change", render);
+      });
+
+      document.getElementById("export-button").addEventListener("click", function () {
+        const exported = getFilteredRecords();
+        if (exported.length === 0) {
+          showToast("មិនមានទិន្នន័យសម្រាប់ទាញយកទេ", true);
+          return;
+        }
+        const columns = [
+          ["កាលបរិច្ឆេទ/ម៉ោង", "createdAt"], ["អត្តលេខ", "studentId"], ["ថ្នាក់", "className"],
+          ["ឈ្មោះគរុនិស្សិត", "studentName"], ["ភេទ", "gender"], ["ម៉ោង", "studyHour"],
+          ["មុខវិជ្ជា", "subject"], ["ស្ថានភាព", "status"], ["ផ្សេងៗ", "notes"]
+        ];
+        function csvCell(value) {
+          return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+        }
+        const csv = "\uFEFF" + [
+          columns.map(function (column) { return csvCell(column[0]); }).join(",")
+        ].concat(exported.map(function (record) {
+          return columns.map(function (column) {
+            if (column[1] === "createdAt") return csvCell(formatDate(record.createdAt));
+            return csvCell(record[column[1]]);
+          }).join(",");
+        })).join("\r\n");
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "វត្តមានគរុនិស្សិត-" + new Date().toISOString().slice(0, 10) + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast("បានទាញយក " + khmerNumber(exported.length) + " កំណត់ត្រា");
+      });
+
+      window.addEventListener("storage", function (event) {
+        if (event.key === STORAGE_KEY) {
+          records = loadRecords();
+          render();
+        } else if (event.key === ROSTER_STORAGE_KEY) {
+          const currentRoster = loadRoster();
+          roster = currentRoster.students;
+          rosterFileName = currentRoster.fileName;
+          updateRosterStatus();
+          populateRosterChoices();
+          clearRosterFeedback();
+        }
+      });
+
+      const weekdays = ["អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"];
+      const months = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
+      function updateTodayLabel() {
+        const now = new Date();
+        const time = String(now.getHours()).padStart(2, "0") + ":" +
+          String(now.getMinutes()).padStart(2, "0");
+        document.getElementById("today-label").textContent = "ថ្ងៃ" + weekdays[now.getDay()] + " ទី " +
+          khmerNumber(now.getDate()) + " " + months[now.getMonth()] + " " +
+          khmerNumber(now.getFullYear()) + " · ម៉ោង " + khmerNumber(time);
+      }
+      updateTodayLabel();
+      updateRosterStatus();
+      populateRosterChoices();
+      loadDefaultRoster();
+      showExcelSettings.addEventListener("click", function () {
+        const password = window.prompt("សូមបញ្ចូលលេខសម្ងាត់:");
+        if (password !== "Adam_UN7283828schan") {
+          if (password !== null) showToast("លេខសម្ងាត់មិនត្រឹមត្រូវ", true);
+          return;
+        }
+        excelSettings.classList.remove("hidden");
+        showExcelSettings.classList.add("hidden");
+        showToast("បានបង្ហាញការកំណត់ Excel");
+      });
+      render();
+    }());
+  </script>
+</body>
+</html>
